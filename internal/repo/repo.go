@@ -17,6 +17,22 @@ type Repo struct {
 	IsBare bool
 }
 
+// DirName is the directory name as on disk: Name plus ".git" for bare repos.
+func (r *Repo) DirName() string {
+	if r.IsBare {
+		return r.Name + ".git"
+	}
+	return r.Name
+}
+
+// Icon is the picker icon: a package for bare repos, empty (default) otherwise.
+func (r *Repo) Icon() string {
+	if r.IsBare {
+		return "📦"
+	}
+	return ""
+}
+
 // WorktreeEntry is a single worktree across all repos.
 type WorktreeEntry struct {
 	Repo   *Repo

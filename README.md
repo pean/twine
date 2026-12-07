@@ -9,11 +9,12 @@ Usage:
   twine [command]
 
 Available Commands:
-  agents      List and switch to AI coding agents in tmux
+  agents      List and switch to AI coding agents in your sessions
   install     Set up config, aliases, and completions
   kill        Kill tmux sessions with optional worktree removal
   prune       Clean up gone branches, worktrees, and sessions
   session     Switch to a tmux session (faster, no branch selection)
+  watch       Notify when an AI coding agent needs input or finishes
   worktree    Create worktree and switch tmux session
 
 Flags:
@@ -26,11 +27,8 @@ Twine makes it easy to work on multiple branches simultaneously by pairing git w
 
 ## Requirements
 
-- [tmux](https://github.com/tmux/tmux)
+- [tmux](https://github.com/tmux/tmux) or [rex](https://www.superlogical.com/rex/docs)
 - [git](https://git-scm.com/) (with worktree support, git 2.5+)
-
-**Optional:**
-- [tmuxinator](https://github.com/tmuxinator/tmuxinator) — for custom session layouts
 
 ## Installation
 
@@ -60,7 +58,7 @@ twine install
 
 ## Configuration
 
-Twine reads `~/.config/twine/config.toml`. The `twine install` command will create it for you, or write it manually:
+Twine reads `~/.config/twine/config.toml`. The `twine install` command will create it for you, or write it manually. [`config.example.toml`](config.example.toml) sets every option with comments; a test keeps it complete.
 
 ```toml
 # ~/.config/twine/config.toml
@@ -71,16 +69,87 @@ base_dirs = [
   "~/src/personal",
 ]
 
-# Prefix prepended to all tmux session names (optional).
+# Prefix prepended to all session names (optional).
 # session_prefix = ""
 
-# Tmuxinator integration (optional).
-# use_tmuxinator = "auto"  # auto | true | false
-# tmuxinator_layout = "dev"
+# Terminal multiplexer for new sessions (optional): auto | tmux | rex.
+# multiplexer = "auto"
+
+# Layout new sessions start with (optional), defined under [layouts].
+# layout = "dev"
+
+# Per-repository overrides (optional). The first matching entry wins.
+# [[repos]]
+# match = "work-*"         # repo name or glob
+# multiplexer = "rex"
+# layout = "dev"
 ```
 
-`use_tmuxinator = "auto"` (the default) uses tmuxinator when it is installed
-and `tmuxinator_layout` is set.
+### Layouts
+
+A layout is the windows and panes a new session starts with. It works the same
+in tmux and rex.
+
+```toml
+layout = "dev"
+
+[layouts.dev]
+windows = [
+  { name = "editor", panes = [
+      { command = "nvim" },
+      { split = "left", size = 40, command = "bin/rails console" },
+      { split = "below", size = 66, command = "git diff" },
+      { split = "below", size = 50, command = "git status" },
+  ]},
+  { name = "server", panes = [{ command = "ls" }] },
+]
+```
+
+Each pane after the first splits the pane before it. `split` is `left`, `right`,
+`above`, or `below` (default `right`), and `size` is the new pane's share of the
+pane it splits, in percent (default 50). `command` is typed into the pane's shell,
+which stays open after it. The first pane of the first window is selected.
+
+Set `layout` at the top level for all repos, or per repo in `[[repos]]`. Sessions
+without a layout get a single shell.
+
+Tmuxinator is no longer supported. `use_tmuxinator` and `tmuxinator_layout` now
+fail with an error that points here. A tmuxinator `on_project_start` hook has no
+layout equivalent; put the command in a pane, e.g. `command = "mise install; nvim"`.
+
+### Choosing a multiplexer
+
+Twine drives a terminal multiplexer through a backend: tmux or
+[rex](https://www.superlogical.com/rex/docs).
+
+New sessions go to the multiplexer twine runs inside, so `tw` from a Rex
+pane opens Rex and from tmux opens tmux. Outside both, or with `--mux`, they
+go to the first of these that is set:
+
+1. `--mux <name>` on the command line. This is strict: only that
+   multiplexer is used, also when looking for existing sessions.
+2. `TWINE_MUX` in the environment, e.g. `set -gx TWINE_MUX tmux` in fish to
+   pick a default for one shell.
+3. The first matching `[[repos]]` entry in the config.
+4. The top-level `multiplexer` setting.
+
+`auto` (the default) picks the first installed one (tmux, then rex).
+
+Without `--mux`, existing sessions are found in every installed multiplexer,
+so `ts my-project` switches to `my-project` wherever it runs, and `list`,
+`kill`, `prune`, and `agents` cover all of them. When more than one
+multiplexer is installed, session lists show which one runs each session.
+
+#### Rex
+
+Sessions are labelled `<prefix><repo>/<branch>`, as in tmux. Rex has no terminal
+attach, so switching asks the Rex app to show the session. The app only accepts that
+when **Remote Control** is on in its settings (Rex Server). Without it, twine still
+creates the session and prints the setting to turn on.
+
+`twine agents` reads each agent's own status from Rex (Claude Code reports
+`working`, `blocked`, and so on), so it does not read the screen unless an agent
+reports nothing. `rex` must be on `PATH`; Rex adds it inside its own terminals.
 
 ## Commands
 
@@ -138,7 +207,7 @@ twine prune --dry-run           # preview
 
 ### `twine agents`
 
-Dashboard for AI coding agents running in tmux sessions. Detects Claude Code and OpenCode, shows their state, and lets you switch to them.
+Dashboard for AI coding agents running in tmux or rex sessions. Detects Claude Code and OpenCode, shows their state, and lets you switch to them.
 
 ```sh
 twine agents
@@ -149,6 +218,27 @@ Bind it to a tmux key for quick access — add to `~/.tmux.conf`:
 ```tmux
 bind-key a display-popup -E -w 90% -h 90% "twine agents"
 ```
+
+In Rex, `twine install` writes `twine_agents`, an action that opens the dashboard
+in a floating pane. It does not edit your `init.lua`; add the two lines it prints:
+
+```lua
+require("twine")
+rex.bind("ctrl+b>a", "twine_agents")
+```
+
+### `twine watch`
+
+Watches the agents in every multiplexer and shows a desktop notification when one
+needs input or finishes. Runs until interrupted, so start it in a spare pane.
+
+```sh
+twine watch                     # check every 3s
+twine watch --interval 10s
+```
+
+A new state has to show up on two checks in a row, so a screen that flickers does
+not notify. Notifications use `osascript` on macOS and `notify-send` on Linux.
 
 ## How it works
 
