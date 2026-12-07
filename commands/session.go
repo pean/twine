@@ -169,7 +169,7 @@ func selectSession(cfg *config.Config, set *mux.Set) (string, error) {
 	for _, r := range allRepos {
 		if !sessionSet[r.Name] {
 			items = append(items, ui.Item{
-				Title: r.Name, Value: r.Name, Active: false,
+				Title: r.DirName(), Value: r.Name, Active: false, Icon: r.Icon(),
 			})
 		}
 	}

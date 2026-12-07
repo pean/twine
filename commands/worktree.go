@@ -301,7 +301,7 @@ func selectRepo(cfg *config.Config, set *mux.Set) (string, error) {
 	}
 	for _, r := range allRepos {
 		if !sessionRepos[r.Name] {
-			items = append(items, ui.Item{Title: r.Name, Value: r.Name})
+			items = append(items, ui.Item{Title: r.DirName(), Value: r.Name, Icon: r.Icon()})
 		}
 	}
 

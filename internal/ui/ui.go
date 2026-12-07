@@ -18,6 +18,7 @@ type Item struct {
 	Title  string // display text
 	Value  string // actual value to return
 	Active bool   // true = running session (show ▶)
+	Icon   string // overrides the default 📁
 }
 
 var (
@@ -31,6 +32,13 @@ var (
 	promptStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("4")).Bold(true)
 	inputStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
 )
+
+func (i Item) icon() string {
+	if i.Icon != "" {
+		return i.Icon + " "
+	}
+	return "📁 "
+}
 
 // ---------- single-select model ----------
 
@@ -111,7 +119,7 @@ func (m selectModel) View() string {
 	}
 	for i := start; i < end; i++ {
 		item := m.filtered[i]
-		indicator := "📁 "
+		indicator := item.icon()
 		if item.Active {
 			indicator = activeStyle.Render("▶  ")
 		}
@@ -241,7 +249,7 @@ func (m multiModel) View() string {
 		if isSelected {
 			check = "[x]"
 		}
-		indicator := "📁 "
+		indicator := item.icon()
 		if item.Active {
 			indicator = activeStyle.Render("▶  ")
 		}
