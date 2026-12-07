@@ -40,9 +40,15 @@ func NewSet(backends []Multiplexer, choose Chooser) *Set {
 	return &Set{backends: backends, choose: choose}
 }
 
-// For returns the backend that new sessions for repo are created in.
+// For returns the backend that new sessions for repo are created in: the one
+// twine runs inside, unless the choice is strict, otherwise the chosen one.
 func (s *Set) For(repo string) (Multiplexer, error) {
 	c := s.choose(repo)
+	if !c.Strict {
+		if b := s.inside(); b != nil {
+			return b, nil
+		}
+	}
 	if c.Name == "" || c.Name == Auto {
 		return s.auto()
 	}
@@ -61,11 +67,18 @@ func (s *Set) For(repo string) (Multiplexer, error) {
 	return b, nil
 }
 
-func (s *Set) auto() (Multiplexer, error) {
+func (s *Set) inside() Multiplexer {
 	for _, b := range s.backends {
 		if b.Inside() && b.Available() {
-			return b, nil
+			return b
 		}
+	}
+	return nil
+}
+
+func (s *Set) auto() (Multiplexer, error) {
+	if b := s.inside(); b != nil {
+		return b, nil
 	}
 	for _, b := range s.backends {
 		if b.Available() {

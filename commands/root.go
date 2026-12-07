@@ -13,9 +13,10 @@ var rootCmd = &cobra.Command{
 	Short: "Git worktree + terminal multiplexer session management",
 	Long: `Twine manages git worktrees and multiplexer sessions together.
 
-New sessions go to the multiplexer chosen by, in order: --mux, the
-TWINE_MUX environment variable, a matching [[repos]] entry in the config,
-and the top-level multiplexer setting ("auto" by default). Existing
+New sessions go to the multiplexer twine runs inside. Outside both, or
+with --mux, they go to the one chosen by, in order: --mux, the TWINE_MUX
+environment variable, a matching [[repos]] entry in the config, and the
+top-level multiplexer setting ("auto" by default). Existing
 sessions are found in every installed multiplexer unless --mux is given.`,
 	CompletionOptions: cobra.CompletionOptions{
 		DisableDefaultCmd: true,

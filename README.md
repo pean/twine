@@ -122,7 +122,9 @@ layout equivalent; put the command in a pane, e.g. `command = "mise install; nvi
 Twine drives a terminal multiplexer through a backend: tmux or
 [rex](https://www.superlogical.com/rex/docs).
 
-New sessions go to the first of these that is set:
+New sessions go to the multiplexer twine runs inside, so `tw` from a Rex
+pane opens Rex and from tmux opens tmux. Outside both, or with `--mux`, they
+go to the first of these that is set:
 
 1. `--mux <name>` on the command line. This is strict: only that
    multiplexer is used, also when looking for existing sessions.
@@ -131,8 +133,7 @@ New sessions go to the first of these that is set:
 3. The first matching `[[repos]]` entry in the config.
 4. The top-level `multiplexer` setting.
 
-`auto` (the default) picks the multiplexer twine is running inside, otherwise
-the first installed one (tmux, then rex).
+`auto` (the default) picks the first installed one (tmux, then rex).
 
 Without `--mux`, existing sessions are found in every installed multiplexer,
 so `ts my-project` switches to `my-project` wherever it runs, and `list`,

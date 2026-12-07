@@ -130,6 +130,27 @@ func TestForNamed(t *testing.T) {
 	}
 }
 
+func TestForInsideBeatsChoice(t *testing.T) {
+	tmux := &fake{name: "tmux", available: true, inside: true}
+	rex := &fake{name: "rex", available: true}
+
+	s := NewSet([]Multiplexer{tmux, rex}, fixed(Choice{Name: "rex"}))
+	if got, err := s.For(""); err != nil || got != tmux {
+		t.Errorf("For() = %v, %v; want tmux, the one twine runs inside", got, err)
+	}
+
+	s = NewSet([]Multiplexer{tmux, rex}, fixed(Choice{Name: "rex", Strict: true}))
+	if got, err := s.For(""); err != nil || got != rex {
+		t.Errorf("For() = %v, %v; want rex, since the choice is strict", got, err)
+	}
+
+	tmux.inside = false
+	s = NewSet([]Multiplexer{tmux, rex}, fixed(Choice{Name: "rex"}))
+	if got, err := s.For(""); err != nil || got != rex {
+		t.Errorf("For() = %v, %v; want rex outside both", got, err)
+	}
+}
+
 func TestForPerRepo(t *testing.T) {
 	tmux := &fake{name: "tmux", available: true}
 	rex := &fake{name: "rex", available: true}

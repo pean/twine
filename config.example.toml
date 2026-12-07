@@ -15,9 +15,9 @@ session_prefix = "dev-"
 
 # Which multiplexer creates new sessions: auto, tmux, or rex. Default: auto.
 #
-# "auto" uses the multiplexer twine runs inside, otherwise the first installed
-# one (tmux, then rex). This sets the default for new sessions. The first of
-# these that is set wins:
+# New sessions go to the multiplexer twine runs inside. Outside both, the first
+# of these that is set wins, and "auto" means the first installed one (tmux,
+# then rex):
 #   1. --mux <name> on the command line (also limits lookups to that one)
 #   2. TWINE_MUX in the environment
 #   3. a matching [[repos]] entry below

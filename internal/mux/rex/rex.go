@@ -61,8 +61,11 @@ func (b *Backend) Available() bool {
 	return err == nil
 }
 
-// Inside implements mux.Multiplexer.
-func (b *Backend) Inside() bool { return os.Getenv("REX_SESSION") != "" }
+// Inside implements mux.Multiplexer. Rex sets REX_BLOCK in every pane;
+// REX_SESSION is only set by hand to pick a session for the rex CLI.
+func (b *Backend) Inside() bool {
+	return os.Getenv("REX_BLOCK") != "" || os.Getenv("REX_SESSION") != ""
+}
 
 type sessionRef struct {
 	ID    string `json:"session_id"`

@@ -199,10 +199,16 @@ func TestAttachOrSwitchSurfacesRefusal(t *testing.T) {
 
 func TestInside(t *testing.T) {
 	b, _ := newFake()
+	t.Setenv("REX_BLOCK", "")
 	t.Setenv("REX_SESSION", "")
 	if b.Inside() {
-		t.Error("Inside() true without REX_SESSION")
+		t.Error("Inside() true without REX_BLOCK or REX_SESSION")
 	}
+	t.Setenv("REX_BLOCK", "block:1")
+	if !b.Inside() {
+		t.Error("Inside() false with REX_BLOCK")
+	}
+	t.Setenv("REX_BLOCK", "")
 	t.Setenv("REX_SESSION", "session:1")
 	if !b.Inside() {
 		t.Error("Inside() false with REX_SESSION")

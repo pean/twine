@@ -206,7 +206,8 @@ base_dirs = [
 # session_prefix = ""
 
 # Terminal multiplexer for new sessions (optional): auto | tmux | rex.
-# "auto" uses the one twine runs inside, otherwise the first installed.
+# Used when twine runs inside neither; inside one, that one is used.
+# "auto" means the first installed.
 # Override per command with --mux, or per shell with TWINE_MUX.
 # multiplexer = "auto"
 
