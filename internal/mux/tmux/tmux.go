@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -14,7 +15,8 @@ import (
 
 // Backend drives tmux through its CLI.
 type Backend struct {
-	run runFunc
+	run          runFunc
+	ensureServer func() func()
 }
 
 // runFunc runs tmux with args and returns its combined output.
@@ -27,7 +29,7 @@ var (
 
 // New returns a tmux backend.
 func New() *Backend {
-	return &Backend{run: execTmux}
+	return &Backend{run: execTmux, ensureServer: ensureServer}
 }
 
 func execTmux(args ...string) (string, error) {
@@ -94,6 +96,12 @@ func (b *Backend) NewSession(
 	name, dir string,
 	opts mux.NewSessionOptions,
 ) error {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if b.ensureServer != nil {
+		defer b.ensureServer()()
+	}
 	if opts.Layout == nil || len(opts.Layout.Windows) == 0 {
 		out, err := b.run("new-session", "-d", "-s", name, "-c", dir)
 		if err != nil {
@@ -107,6 +115,40 @@ func (b *Backend) NewSession(
 		return err
 	}
 	return nil
+}
+
+// ensureServer starts the tmux server from the home directory when none is
+// running. The server keeps the working directory of the command that started
+// it, and if that directory is later removed (e.g. a pruned worktree) every new
+// pane ends up in the deleted directory. Call the returned func once a session
+// exists.
+func ensureServer() func() {
+	if exec.Command("tmux", "list-sessions").Run() == nil {
+		return func() {}
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return func() {}
+	}
+	// A server without sessions exits right away, so hold it open with
+	// exit-empty until the caller has created one.
+	cmd := exec.Command(
+		"tmux", "start-server", ";",
+		"show-options", "-gv", "exit-empty", ";",
+		"set-option", "-g", "exit-empty", "off",
+	)
+	cmd.Dir = home
+	out, err := cmd.Output()
+	if err != nil {
+		return func() {}
+	}
+	prev := strings.TrimSpace(string(out))
+	if prev == "" || prev == "off" {
+		return func() {}
+	}
+	return func() {
+		_ = exec.Command("tmux", "set-option", "-g", "exit-empty", prev).Run()
+	}
 }
 
 func newSessionError(err error, output string) error {
